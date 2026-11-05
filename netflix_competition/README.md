@@ -15,7 +15,14 @@ Evaluation metric: **RMSE** on 2,931 test users.
 netflix_competition/
 ├── data/              # raw data (git-ignored; downloaded automatically)
 ├── src/
-│   └── data_loader.py # download + load data (0 → NaN), returns a NetflixData object
+│   ├── data_loader.py # download + load data (0 → NaN), returns a NetflixData object
+│   ├── cv.py          # shared 10-fold CV, RMSE
+│   └── features.py    # imputation strategies + feature construction
+├── models/
+│   ├── 01_ridge_xgboost.py  # Ridge & XGBoost experiments
+│   ├── results_01.md        # CV results table
+│   └── oof/                 # out-of-fold predictions (for later stacking)
+├── submissions/       # test predictions (2931 lines each)
 └── eda/
     ├── eda.py         # exploratory data analysis script
     ├── eda_output.txt # printed statistics
@@ -36,6 +43,25 @@ d = load_data()     # d.X_train, d.X_test, d.D_train, d.D_test, d.y_train, d.y_d
 
 ## Progress log
 - [x] **Step 1 – EDA** → see [eda/README.md](eda/README.md)
-- [ ] Step 2 – Baselines & CV framework
-- [ ] Step 3 – Modeling
+- [x] **Step 2 – CV framework + Ridge & XGBoost** → see [models/results_01.md](models/results_01.md)
+  - 10-fold CV (fixed seed, shared by all models): [src/cv.py](src/cv.py)
+  - Missing-data strategies (mean / user mean / baseline / soft-impute + missing indicators): [src/features.py](src/features.py)
+  - Best so far: **Ridge 0.7535**, **XGBoost 0.7515**, **Blend 0.7490** (CV-RMSE)
+- [ ] Step 3 – Stronger models (matrix factorization, k-NN, ordinal, tuning)
 - [ ] Step 4 – Ensembling & submission
+
+## How missing data is handled
+1. **Missing indicators** are always added (in the EDA, missingness predicted the target).
+2. Missing ratings are then filled using one of these strategies (compared in CV):
+   | Strategy | Idea | Ridge CV-RMSE |
+   |---|---|---|
+   | `mean` | movie mean | 0.7574 |
+   | `user_mean` | user's mean | 0.7558 |
+   | `baseline` | μ + b_user + b_movie | 0.7557 |
+   | `softimpute` (rank 5) | low-rank SVD matrix completion on baseline residuals | **0.7535** |
+3. XGBoost can also take the NaNs as-is (native handling): 0.7534, vs 0.7515 with soft-impute.
+
+Imputation uses only the movie ratings (never the target), so it is fitted on train+test ratings together without leaking the target.
+
+## Submissions
+`submissions/*.txt` contain 2931 predictions, one per line. Paste a file into column A of the group Google Sheet.
