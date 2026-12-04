@@ -90,16 +90,22 @@ def main():
     print("\nPairwise residual correlation (top models):")
     print(res_df.corr().round(3).to_string())
 
+    # Exclude weak base-only diagnostics (>0.754 OOF) so L2 shrinkage pulls toward strong models only
+    keep = [j for j in range(len(names)) if rmse(y, P_oof[:, j]) < 0.754]
+    P_oof_k = P_oof[:, keep]
+    P_test_k = P_test[:, keep]
+    names_k = [names[j] for j in keep]
+
     # Nested 10-fold CV for Convex Blend (several L2 shrinkages)
     print("\n" + "=" * 72)
-    print("NESTED 10-FOLD ENSEMBLE EVALUATION (weights fitted strictly out-of-fold)")
+    print(f"NESTED 10-FOLD ENSEMBLE EVALUATION ({len(names_k)} strong models, strictly out-of-fold)")
     print("=" * 72)
     best_l2, best_oof_conv, best_sc_conv = None, None, np.inf
-    for l2 in (0.0, 1e-4, 5e-4, 2e-3, 1e-2):
+    for l2 in (0.0, 5e-4, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2):
         oof_c = np.zeros(len(y))
         for tr, va in folds:
-            w = fit_convex_weights(P_oof[tr], y[tr], l2_reg=l2)
-            oof_c[va] = np.clip(P_oof[va] @ w, 1.0, 5.0)
+            w = fit_convex_weights(P_oof_k[tr], y[tr], l2_reg=l2)
+            oof_c[va] = np.clip(P_oof_k[va] @ w, 1.0, 5.0)
         sc = rmse(y, oof_c)
         print(f"  Nested Convex Blend (l2={l2:7.4f}) : OOF RMSE = {sc:.6f}")
         if sc < best_sc_conv:
@@ -107,22 +113,22 @@ def main():
 
     # Nested 10-fold CV for Ridge Stacker
     best_a, best_oof_ridge, best_sc_ridge = None, None, np.inf
-    for a in (10.0, 50.0, 200.0, 500.0, 1500.0):
+    for a in (50.0, 150.0, 300.0, 600.0, 1200.0):
         oof_r = np.zeros(len(y))
         for tr, va in folds:
-            rg = Ridge(alpha=a).fit(P_oof[tr], y[tr])
-            oof_r[va] = np.clip(rg.predict(P_oof[va]), 1.0, 5.0)
+            rg = Ridge(alpha=a).fit(P_oof_k[tr], y[tr])
+            oof_r[va] = np.clip(rg.predict(P_oof_k[va]), 1.0, 5.0)
         sc = rmse(y, oof_r)
         if sc < best_sc_ridge:
             best_sc_ridge, best_a, best_oof_ridge = sc, a, oof_r
     print(f"  Nested Ridge Stacker (alpha={best_a:6.1f}) : OOF RMSE = {best_sc_ridge:.6f}")
 
     # Full-data weights for deployment
-    w_full = fit_convex_weights(P_oof, y, l2_reg=best_l2)
+    w_full = fit_convex_weights(P_oof_k, y, l2_reg=best_l2)
     print("\nDeployed Convex Blend Weights (fitted on all 10,000 OOF rows):")
     for j in np.argsort(-w_full):
-        if w_full[j] >= 0.001:
-            print(f"  {names[j]:22s} : {100.0 * w_full[j]:5.2f}%")
+        if w_full[j] >= 0.005:
+            print(f"  {names_k[j]:22s} : {100.0 * w_full[j]:5.2f}%")
 
     # Per-fold comparison against Tamir's Ensemble 1 (0.744871) & Ensemble 2 (0.744392)
     tamir_e1 = [0.757005, 0.738350, 0.755093, 0.742744, 0.740880,
@@ -143,10 +149,10 @@ def main():
 
     # Export test predictions
     if best_sc_conv <= best_sc_ridge:
-        test_pred = np.clip(P_test @ w_full, 1.0, 5.0)
+        test_pred = np.clip(P_test_k @ w_full, 1.0, 5.0)
     else:
-        rg_full = Ridge(alpha=best_a).fit(P_oof, y)
-        test_pred = np.clip(rg_full.predict(P_test), 1.0, 5.0)
+        rg_full = Ridge(alpha=best_a).fit(P_oof_k, y)
+        test_pred = np.clip(rg_full.predict(P_test_k), 1.0, 5.0)
 
     assert len(test_pred) == 2931 and np.all(np.isfinite(test_pred))
     out_path = SUB_DIR / "02_super_ensemble.txt"
