@@ -47,8 +47,10 @@ d = load_data()     # d.X_train, d.X_test, d.D_train, d.D_test, d.y_train, d.y_d
   - 10-fold CV (fixed seed, shared by all models): [src/cv.py](src/cv.py)
   - Missing-data strategies (mean / user mean / baseline / soft-impute + missing indicators): [src/features.py](src/features.py)
   - Best so far: **Ridge 0.7535**, **XGBoost 0.7515**, **Blend 0.7490** (CV-RMSE)
-- [ ] Step 3 – Stronger models (matrix factorization, k-NN, ordinal, tuning)
-- [ ] Step 4 – Ensembling & submission
+- [x] **Step 3 – Transductive Relational Kernels, Ordinal GBDTs, Session MF & Nested Stacking** → see [models/results_02.md](models/results_02.md)
+  - Best single model: **Transductive Matérn-3/2 Kernel (`0.745915` OOF)**
+  - Best nested ensemble: **Nested Ridge Stacker (`0.744340` OOF)** — exported to `submissions/02_super_ensemble.txt`
+- [ ] Step 4 – Further tuning / blending with Tamir's OOFs & final submission
 
 ## How missing data is handled
 1. **Missing indicators** are always added (in the EDA, missingness predicted the target).
