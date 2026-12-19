@@ -50,9 +50,10 @@ d = load_data()     # d.X_train, d.X_test, d.D_train, d.D_test, d.y_train, d.y_d
 - [x] **Step 3 – Super-Ensemble (Transductive Kernels, Kernel-Residual GBDTs, Proxy-Film Transfer & Cumulative Ordinal Models)** → see [models/results_02.md](models/results_02.md)
   - Best nested ensemble: **24-Model Nested Convex Blend (`0.743865` OOF)** → Official test RMSE: **`0.74019`** (`submissions/02_super_ensemble.txt`)
 - [x] **Step 4 – BellKor Exact-Day Super-Ensemble (`Pure-BellKor-12`)** → see [models/results_03.md](models/results_03.md)
-  - Discovered BellKor's exact-day movie effect (`p = 0.0019`), onboarding cliff (`0.784` vs `0.708`), Huber-loss kernel-residual boosting (`0.744545`), and 100%-coverage multi-task proxy ordinal models (~90k rows/fold)
-  - Best single model: **`bk_kres_cat` (`0.744452` OOF)**
-  - Final nested ensemble: **`Pure-BellKor-12` (`0.742817` OOF, `+0.001048` over our `0.74019` submission, `+0.002054` and 10/10 folds over `0.74068`)** — exported to `submissions/03_bellkor_super_ensemble.txt`
+  - Nested ensemble: **`Pure-BellKor-12` (`0.742817` OOF)** → Official test RMSE: **`0.74000`** (`submissions/03_bellkor_super_ensemble.txt`)
+- [x] **Step 5 – Grandmaster `GM-14` Equal-Weight Ensemble** → see [models/results_04.md](models/results_04.md)
+  - Added SVD-enriched Multi-Task Proxy Huber/Ordinal models (`bk_proxy_huber_cat` `0.74678`, `bk_proxy_lgb_ord` `0.74765`), Regime-Aware Huber CatBoost/XGBoost/LightGBM (`0.7448`), full-categorical kernels, and 50/50 100%-data refits
+  - Zero-parameter equal average (`GM-14`): **`0.742448` OOF (`+0.000368` and 7/10 folds over `0.74000`, `+0.002423` and 10/10 folds over `0.74068`)** — exported to `submissions/04_grandmaster_ensemble.txt`
 
 ## How missing data is handled
 1. **Missing indicators** are always added (in the EDA, missingness predicted the target).
